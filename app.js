@@ -1,6 +1,6 @@
 'use strict';
 // Port of the original Python Canny + contour detector. No Hough transform.
-const CFG={width:1280,height:720,fps:30,cannyLow:50,cannyHigh:150,minArea:1500,circleCircularity:0.80,circleVertices:7,polygonEpsilon:0.02,trackDistance:80,maxMissing:10};
+const CFG={width:1280,height:720,fps:30,cannyLow:50,cannyHigh:150,gaussianSize:5,sigma:1.4,sobelSize:3,l2:true,minArea:1500,circleCircularity:0.80,circleVertices:7,polygonEpsilon:0.02,trackDistance:80,maxMissing:10};
 const el=id=>document.getElementById(id);
 const video=el('video'),out=el('output'),edgeCanvas=el('edges');
 const ctx=out.getContext('2d',{willReadFrequently:true}),edgeCtx=edgeCanvas.getContext('2d');
@@ -62,8 +62,8 @@ function extractDetections(source){
   const detections=[];
   try{
     cv.cvtColor(source,gray,cv.COLOR_RGBA2GRAY);
-    cv.GaussianBlur(gray,blur,new cv.Size(5,5),1.4,1.4,cv.BORDER_DEFAULT);
-    cv.Canny(blur,edges,CFG.cannyLow,CFG.cannyHigh,3,true);
+    cv.GaussianBlur(gray,blur,new cv.Size(CFG.gaussianSize,CFG.gaussianSize),CFG.sigma,CFG.sigma,cv.BORDER_DEFAULT);
+    cv.Canny(blur,edges,CFG.cannyLow,CFG.cannyHigh,CFG.sobelSize,CFG.l2);
     cv.morphologyEx(edges,edges,cv.MORPH_CLOSE,kernel);
     cv.findContours(edges,contours,hierarchy,cv.RETR_EXTERNAL,cv.CHAIN_APPROX_SIMPLE);
     for(let i=0;i<contours.size();i++){
@@ -129,3 +129,23 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installProm
 el('install').addEventListener('click',async()=>{if(!installPrompt)return;installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;el('install').hidden=true;});
 if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('./service-worker.js').catch(console.warn);
 listCameras();
+
+// Live experiment controls; shape classification is unchanged.
+const presets={baseline:[50,150,5,1.4,3,'L2'],exp1:[150,230,3,1.4,3,'L2'],exp2:[150,230,5,1.4,3,'L2'],exp3:[200,250,5,1.4,3,'L2']};
+const fields=['low','high','gaussian','sigma','sobel','norm'];
+const names={baseline:'Original baseline',exp1:'Experiment 1',exp2:'Experiment 2',exp3:'Experiment 3'};
+function updateParameters(changed){
+  let low=Number(el('low').value),high=Number(el('high').value);
+  if(low>high){if(changed==='low')el('high').value=high=low;else el('low').value=low=high;}
+  Object.assign(CFG,{cannyLow:low,cannyHigh:high,gaussianSize:Number(el('gaussian').value),sigma:Number(el('sigma').value),sobelSize:Number(el('sobel').value),l2:el('norm').value==='L2'});
+  el('lowValue').textContent=low;el('highValue').textContent=high;el('sigmaValue').textContent=CFG.sigma.toFixed(1);
+  const current=[low,high,CFG.gaussianSize,CFG.sigma,CFG.sobelSize,CFG.l2?'L2':'L1'];
+  const match=Object.keys(presets).find(k=>presets[k].every((v,i)=>v===current[i]));
+  el('presetName').textContent=match?names[match]:'Custom settings';
+  document.querySelectorAll('[data-preset]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.preset===match)));
+  el('settingsSummary').textContent=`Canny ${low} / ${high} · Gaussian ${CFG.gaussianSize}×${CFG.gaussianSize}, σ ${CFG.sigma.toFixed(1)} · Sobel ${CFG.sobelSize}×${CFG.sobelSize} · ${CFG.l2?'L2':'L1'} · Contours only`;
+  tracks.clear();nextId=1;
+}
+fields.forEach(id=>el(id).addEventListener('input',()=>updateParameters(id)));
+document.querySelectorAll('[data-preset]').forEach(b=>b.addEventListener('click',()=>{presets[b.dataset.preset].forEach((v,i)=>el(fields[i]).value=v);updateParameters();}));
+updateParameters();

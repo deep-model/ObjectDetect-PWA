@@ -1,3 +1,13 @@
+# ObjectDetect PWA — Experimental controls (v2)
+
+Copy these files into your existing working ObjectDetect_PWA directory, retaining lib/opencv.js and any matching WASM assets. Alternatively extract into a new directory and copy the existing library or run SETUP_OPENCV_WINDOWS.bat. Start with START_LOCAL_WINDOWS.bat.
+
+Select Original baseline, Experiment 1, 2 or 3; or adjust any control while the camera runs. Presets reset all six controls. Threshold sliders maintain weak <= strong. Sigma zero invokes OpenCV automatic sigma. Sobel aperture changes gradient scaling. Morphological closing and classification remain unchanged.
+
+For GitHub Pages, copy the revised files into your existing repository and commit/push. The cache version has been incremented. Close all old app windows and reopen online after deployment; refresh if necessary. Test offline separately.
+
+The OpenCV library is not bundled in this archive; reuse the known working version. JavaScript syntax checked; live camera/browser testing remains necessary.
+
 # ObjectDetect PWA — First build
 
 Browser-based port of the original Windows Python/OpenCV Canny contour detector. Uses the camera of the device running the PWA. **No Python server and no cloud processing**.
